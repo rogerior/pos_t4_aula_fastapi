@@ -2,13 +2,20 @@ from fastapi import FastAPI, status, HTTPException, Header, Depends
 from pydantic import BaseModel
 from enum import Enum
 import logging
+from dotenv import load_dotenv
+import os
+from groq import Groq
+
+load_dotenv()
 
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 logger = logging.getLogger("fastapi")
 
 
-API_TOKEN = "123"
+API_TOKEN = os.getenv("API_TOKEN", "123")
+
+
 
 
 def common_api_token(api_token: str):
@@ -58,6 +65,14 @@ class TipoOperacao(str, Enum):
     subtracao = "subtracao"
     multiplicacao = "multiplicacao"
     divisao = "divisao"
+
+
+class HistoriaInput(BaseModel):
+    tema: str
+
+
+class HistoriaOutput(BaseModel):
+    historia: str
 
 
 @app.get("/teste")
@@ -147,3 +162,35 @@ def operacao_matematica(numeros: Numeros, operacao: TipoOperacao):
     logger.info(f"Resultado da operação {operacao}: {resultado}")
     return {"resultado": resultado}
 
+
+@app.post("/gerar_historia/v1", tags=["IA"], status_code=status.HTTP_200_OK, response_model=HistoriaOutput)
+def gerar_historia(historia: HistoriaInput):
+    
+    logger.info(f"Gerando história com o tema: {historia.tema}")
+    
+    # Montar o prompt
+    prompt = f"Escreva uma história sobre o tema: {historia.tema}"
+    
+    # Fazer requisição para o GROQ, enviando o prompt
+    logger.info(f"Enviando prompt para o GROQ: {prompt}")
+    client = Groq(
+        api_key=os.environ.get("GROQ_API_KEY"),
+    )
+    
+    chat_completion = client.chat.completions.create(
+        messages=[
+            {
+                "role": "user",
+                "content": prompt,
+            }
+        ],
+        model="openai/gpt-oss-20b",
+    )
+    logger.info("Prompt executado com sucesso no GROQ")
+    
+    # Pegar a resposta do GROQ (a história gerada)
+    # Retornar a história para o usuário
+    historia = chat_completion.choices[0].message.content
+    logger.info(f"História gerada (primeiros 50 caracteres): {historia[:50]}...")
+    
+    return {"historia": historia}
