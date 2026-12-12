@@ -1,5 +1,11 @@
 from fastapi import FastAPI, status, HTTPException, Header, Depends
 from pydantic import BaseModel
+from enum import Enum
+import logging
+
+
+logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
+logger = logging.getLogger("fastapi")
 
 
 API_TOKEN = "123"
@@ -7,12 +13,16 @@ API_TOKEN = "123"
 
 def common_api_token(api_token: str):
     
+    logger.info(f"Verificando token de autenticação: {api_token}")
+    
     if api_token != API_TOKEN:
+        logger.warning(f"Token de autenticação inválido: {api_token}")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, 
             detail="Token de autenticação inválido"
         )
     
+    logger.info(f"Token de autenticação válido: {api_token}")
     return {"api_token": api_token}
 
 
@@ -40,7 +50,14 @@ class Numeros(BaseModel):
 
 
 class Resultado(BaseModel):
-    resultado: int
+    resultado: float
+
+
+class TipoOperacao(str, Enum):
+    soma = "soma"
+    subtracao = "subtracao"
+    multiplicacao = "multiplicacao"
+    divisao = "divisao"
 
 
 @app.get("/teste")
@@ -57,8 +74,12 @@ def hello_world():
           tags=["Operações Matemáticas"],
           status_code=status.HTTP_200_OK,
           deprecated=True)
-def soma(numero1: int, numero2: int):
+def soma(numero1: int, numero2: int):    
+    logger.info(f"Realizando soma: {numero1} + {numero2}")
+    
     total = numero1 + numero2
+    logger.info(f"Resultado da soma: {total}")
+    
     return {"resultado": total}
 
 
@@ -66,7 +87,12 @@ def soma(numero1: int, numero2: int):
 # http://localhost:8000/soma/v2?numero1=3&numero2=3
 @app.post("/soma/v2", tags=["Operações Matemáticas"], status_code=status.HTTP_200_OK)
 def soma_formato2(numero1: int, numero2: int) -> Resultado:
+    
+    logger.info(f"Realizando soma: {numero1} + {numero2}")
+    
     total = numero1 + numero2
+    logger.info(f"Resultado da soma: {total}")
+    
     return {"resultado": total}
 
 
@@ -77,21 +103,47 @@ def soma_formato2(numero1: int, numero2: int) -> Resultado:
     tags=["Operações Matemáticas"], 
     status_code=status.HTTP_200_OK
 )
-def soma_formato3(
-        numeros: Numeros
-    ):
+def soma_formato3(numeros: Numeros):
+    logger.info(f"Realizando soma: {numeros.numero1} + {numeros.numero2}")
     
     total = numeros.numero1 + numeros.numero2
+    logger.info(f"Resultado da soma: {total}")
+    
     return {"resultado": total}
 
 
-@app.post("/divisao", tags=["Operações Matemáticas"], status_code=status.HTTP_200_OK, response_model=Resultado)
+@app.post("/divisao/v1", tags=["Operações Matemáticas"], status_code=status.HTTP_200_OK, response_model=Resultado)
 def divisao(numeros: Numeros):
-
+    logger.info(f"Realizando divisão: {numeros.numero1} / {numeros.numero2}")
+    
     if numeros.numero2 == 0:
+        logger.error("Tentativa de divisão por zero")
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, 
             detail="Não é permitido realizar divisão por zero")
+    
+    total = numeros.numero1 / numeros.numero2
 
-    return {"resultado": numeros.numero1 / numeros.numero2}
+    logger.info(f"Resultado da divisão: {total}")
+    return {"resultado": total}
+
+
+@app.post("/operacao_matematica/v1", tags=["Operações Matemáticas"], status_code=status.HTTP_200_OK, response_model=Resultado)
+def operacao_matematica(numeros: Numeros, operacao: TipoOperacao):
+    logger.info(f"Realizando operação: {operacao} com os números {numeros.numero1} e {numeros.numero2}")    
+    
+    if operacao == TipoOperacao.soma:
+        resultado = numeros.numero1 + numeros.numero2
+    
+    elif operacao == TipoOperacao.subtracao:
+        resultado = numeros.numero1 - numeros.numero2
+    
+    elif operacao == TipoOperacao.multiplicacao:
+        resultado = numeros.numero1 * numeros.numero2
+    
+    elif operacao == TipoOperacao.divisao:
+        resultado = numeros.numero1 / numeros.numero2
+    
+    logger.info(f"Resultado da operação {operacao}: {resultado}")
+    return {"resultado": resultado}
 
