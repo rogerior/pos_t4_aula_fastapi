@@ -57,7 +57,7 @@ O `.env` já está no `.gitignore`. Nunca faça commit dele.
 ## 3. Executar a aplicação
 
 ```bash
-uv run fastapi dev main.py
+uv run fastapi dev
 ```
 
 A API sobe em modo de desenvolvimento, com recarga automática ao salvar o código, no endereço http://127.0.0.1:8000.
